@@ -62,11 +62,11 @@ class _MyPendingRequestMapViewState extends State<MyPendingRequestMapView> {
     List<LatLng> polylineCoordinates = [];
     PolylinePoints polylinePoints = PolylinePoints();
     PolylineResult result1 = await polylinePoints.getRouteBetweenCoordinates(
-        'AIzaSyAoknLjF2XNcjPDW25O5QOQFLgdVKc6GgU',
+        'AIzaSyAkNthArLfQV6uq7P8e6hj2_wYgXeWrStE',
         PointLatLng(position.latitude, position.longitude),
         PointLatLng(pickup_latLng!.latitude, pickup_latLng!.longitude));
     PolylineResult result2 = await polylinePoints.getRouteBetweenCoordinates(
-        'AIzaSyAoknLjF2XNcjPDW25O5QOQFLgdVKc6GgU',
+        'AIzaSyAkNthArLfQV6uq7P8e6hj2_wYgXeWrStE',
         PointLatLng(pickup_latLng!.latitude, pickup_latLng!.longitude),
         PointLatLng(dropoff_latLng!.latitude, dropoff_latLng!.longitude));
     if (result1.points.isNotEmpty) {
@@ -251,7 +251,7 @@ class _MyPendingRequestMapViewState extends State<MyPendingRequestMapView> {
                   width: 100.w,
                   child: GoogleMap(
                     initialCameraPosition: CameraPosition(
-                      target: LatLng(19.0760, 72.8777),
+                      target: LatLng(25.104910, 55.150664),
                       zoom: 15.7,
                     ),
                     cloudMapId: Platform.isIOS

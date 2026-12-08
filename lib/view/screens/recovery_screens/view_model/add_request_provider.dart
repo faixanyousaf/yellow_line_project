@@ -40,6 +40,10 @@ class AddRequestProvider extends ChangeNotifier {
   String? dropoff_name = '';
   AllAvailableDrivers? allAvailableDrivers;
   TotalFareModel? totalFareModel;
+  TextEditingController average_fare=TextEditingController(text: '0');
+  num recomended_fare=0;
+  num tenPercent=0;
+  bool driver_available=true;
   List<NewBidDriverModel>? newBidDriverModel = [];
   var markersList = <MarkerId, Marker>{};
   bool load_payment_intent = false;
@@ -164,8 +168,20 @@ class AddRequestProvider extends ChangeNotifier {
   }
 
   find_nearby_drivers(BuildContext context) async {
-    Position position = await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.high);
+    Position position;
+    try {
+      position  = await Geolocator.getCurrentPosition(
+          desiredAccuracy: LocationAccuracy.high);
+    }catch (e, stackTrace) {
+      debugPrint('Location permission error: $e');
+      debugPrintStack(stackTrace: stackTrace);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to check location permission'.tr)),
+        );
+      }
+      return false;
+    }
     socket!.emit('findNearByDrivers', {
       "pick_up_lat": "${position.latitude}",
       "pick_up_long": "${position.longitude}",
@@ -306,6 +322,9 @@ class AddRequestProvider extends ChangeNotifier {
     socket!.on("fareCalculation", (data) {
       print('total fare ${data}');
       totalFareModel = TotalFareModel.fromJson(data);
+      recomended_fare=totalFareModel?.data?.totalCharges+ tenPercent;
+      tenPercent = (recomended_fare * 0.10).round();
+      average_fare.text=(totalFareModel?.data?.totalCharges + tenPercent).toString();
       update_state();
     });
   }
@@ -374,6 +393,10 @@ class AddRequestProvider extends ChangeNotifier {
     close_all_function();
     markersList.clear();
     totalFareModel = null;
+    average_fare.text='0';
+    recomended_fare=0;
+    tenPercent=0;
+    driver_available=true;
     allAvailableDrivers = null;
     newBidDriverModel = [];
     load_find_driver = false;
@@ -387,6 +410,7 @@ Future<bool> _handleLocationPermission(BuildContext context) async {
 
   serviceEnabled = await Geolocator.isLocationServiceEnabled();
   if (!serviceEnabled) {
+    print('Location error ...Location services are disabled. Please enable the services');
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(
             'Location services are disabled. Please enable the services'.tr)));

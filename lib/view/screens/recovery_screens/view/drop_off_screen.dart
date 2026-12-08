@@ -30,6 +30,7 @@ import '../../home_page/home_screen.dart';
 import '../model/my_pending_request_model.dart';
 import '../model/request_recovery_model.dart';
 import '../view_model/add_request_provider.dart';
+import 'driver_overlap_design.dart';
 import 'my_pending_request_screen.dart';
 import 'nearbby_search.dart';
 
@@ -39,7 +40,8 @@ class DropOffScreen extends StatefulWidget {
   State<DropOffScreen> createState() => _DropOffScreenState();
 }
 
-class _DropOffScreenState extends State<DropOffScreen> {
+class _DropOffScreenState extends State<DropOffScreen>
+    with SingleTickerProviderStateMixin {
   List list_of_suggestion = [
     'Garage'.tr,
     'Service Station'.tr,
@@ -56,6 +58,7 @@ class _DropOffScreenState extends State<DropOffScreen> {
     _gotoPosition();
   }
 
+  var position;
   void _gotoPosition({bool? move_camera = true}) async {
     final position = await requestLocation();
     Future.delayed(Duration(seconds: 1), () async {
@@ -96,7 +99,7 @@ class _DropOffScreenState extends State<DropOffScreen> {
   }
 
   PlacesAutocompleteResponse? placesAutocompleteResponse;
-  var kGoogleApiKey = 'AIzaSyAoknLjF2XNcjPDW25O5QOQFLgdVKc6GgU';
+  var kGoogleApiKey = 'AIzaSyAkNthArLfQV6uq7P8e6hj2_wYgXeWrStE';
   Future getNearbyPlaces(String keyword) async {
     late GoogleMapsPlaces places;
     if (Platform.isAndroid) {
@@ -143,7 +146,7 @@ class _DropOffScreenState extends State<DropOffScreen> {
     List<LatLng> polylineCoordinates = [];
     PolylinePoints polylinePoints = PolylinePoints();
     PolylineResult result = await polylinePoints.getRouteBetweenCoordinates(
-        'AIzaSyAoknLjF2XNcjPDW25O5QOQFLgdVKc6GgU',
+        'AIzaSyAkNthArLfQV6uq7P8e6hj2_wYgXeWrStE',
         PointLatLng(pickup_latLng!.latitude, pickup_latLng!.longitude),
         PointLatLng(dropoff_latLng!.latitude, dropoff_latLng!.longitude));
     if (result.points.isNotEmpty) {
@@ -280,6 +283,9 @@ class _DropOffScreenState extends State<DropOffScreen> {
   var tripId;
   bool show_rating = false;
   Timer? timer;
+
+  late AnimationController _animationcontroller;
+  double _animationValue = 0.0;
   @override
   void initState() {
     print('call init');
@@ -302,6 +308,31 @@ class _DropOffScreenState extends State<DropOffScreen> {
     timer = Timer.periodic(Duration(seconds: 5), (Timer t) {
       call_pending_request();
     });
+    _animationcontroller = AnimationController(
+      vsync: this,
+      duration: Duration(seconds: 3),
+    )
+      ..addListener(() {
+        setState(() {
+          _animationValue = _animationcontroller.value;
+        });
+      })
+      ..repeat();
+    // provider.average_fare.addListener(() {
+    //
+    //   int currentValue = int.tryParse(provider.average_fare.text) ?? 0;
+    //
+    //   if (currentValue <= initialValue) {
+    //     setState(() {
+    //       errorText = "Number must be greater than $initialValue";
+    //     });
+    //   } else {
+    //     setState(() {
+    //       errorText = "";
+    //     });
+    //   }
+    //
+    // });
   }
 
   LoginResponceModel? loginResponceModel;
@@ -333,6 +364,92 @@ class _DropOffScreenState extends State<DropOffScreen> {
 
   int recovery_type = 2;
   final GlobalKey<ScaffoldState> _scaffoldKey = new GlobalKey<ScaffoldState>();
+
+  Set<Circle> _buildCircles() {
+    return {
+      // Inner Solid Circle
+      Circle(
+        circleId: CircleId("center"),
+        center: LatLng(25.095559, 55.152639),
+        radius: 50,
+        fillColor: Colors.orange.withOpacity(0.5),
+        strokeWidth: 0,
+      ),
+      // Outer Pulsing Circle
+      Circle(
+        circleId: CircleId("ripple"),
+        center: LatLng(25.095559, 55.152639),
+        radius: 50 + (_animationValue * 700), // Grows from 50 to 250
+        fillColor:
+            Colors.orange.withOpacity(0.3 * (1 - _animationValue)), // Fades out
+        strokeWidth: 0,
+      ),
+    };
+  }
+
+  @override
+  void dispose() {
+    _animationcontroller.dispose();
+    one_min_timer!.cancel();
+    super.dispose();
+  }
+
+  Widget _circleButton({required IconData icon, required VoidCallback onTap}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 60,
+        height: 60,
+        decoration: BoxDecoration(
+          color: Colors.grey[850],
+          shape: BoxShape.circle,
+        ),
+        child: Icon(
+          icon,
+          color: Colors.white,
+          size: 30,
+        ),
+      ),
+    );
+  }
+
+  static const int maxSeconds = 60;
+  int secondsRemaining = maxSeconds;
+  Timer? one_min_timer;
+
+  startTimer() {
+    one_min_timer?.cancel();
+
+    setState(() {
+      secondsRemaining = maxSeconds;
+    });
+
+    one_min_timer = Timer.periodic(Duration(seconds: 1), (t) {
+      if (secondsRemaining > 0) {
+        setState(() {
+          secondsRemaining--;
+        });
+      } else {
+        t.cancel();
+        final AddRequestProvider provider =
+            Provider.of<AddRequestProvider>(context, listen: false);
+        if (provider.load_find_driver) {
+          provider.driver_available = false;
+          setState(() {});
+        }
+      }
+    });
+  }
+
+  void showTimeUpMessage() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text("⏰ Time's up!"),
+        duration: Duration(seconds: 2),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final AddRequestProvider provider =
@@ -368,8 +485,8 @@ class _DropOffScreenState extends State<DropOffScreen> {
                               ? SizedBox()
                               : GoogleMap(
                                   initialCameraPosition: CameraPosition(
-                                    target: LatLng(19.0760, 72.8777),
-                                    zoom: 22,
+                                    target: LatLng(25.104910, 55.150664),
+                                    zoom: 18,
                                   ),
                                   style: isDaytime == true ? null : map_style,
                                   polylines: Set<Polyline>.of(polylines.values),
@@ -382,6 +499,9 @@ class _DropOffScreenState extends State<DropOffScreen> {
                                   myLocationEnabled: true,
                                   markers: Set<Marker>.of(
                                       provider.markersList.values),
+                                  circles: provider.load_find_driver
+                                      ? _buildCircles()
+                                      : {},
                                   // onTap: (v) {
                                   //   print('Clicked');
                                   //   getLocationAddress(
@@ -1214,41 +1334,159 @@ class _DropOffScreenState extends State<DropOffScreen> {
                                       )),
                           ),
                           if (provider.totalFareModel != null)
-                          SizedBox(height: 10),
+                            SizedBox(height: 10),
                           if (provider.totalFareModel != null)
-                          SizedBox(width: 100.w,
-                            child: Row(mainAxisSize: MainAxisSize.min,
-                              mainAxisAlignment: MainAxisAlignment.start,
-                              children: [
-                                SizedBox(width: 8.w,),
-                                Text(
-                                    'Distance :  ${provider.totalFareModel?.data?.distance} KM',
-                                    style: TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.bold)),
-                                Text(
-                                    ' (${provider.totalFareModel?.data?.time})',
-                                    style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.bold)),
-                              ],
+                            SizedBox(
+                              width: 100.w,
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Padding(
+                                    padding: EdgeInsets.only(left: 8.w),
+                                    child: Text(
+                                        '${provider.totalFareModel?.data?.distance} KM',
+                                        style: TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.bold)),
+                                  ),
+                                  Padding(
+                                    padding: EdgeInsets.only(right: 4.w),
+                                    child: Text(
+                                        '${provider.totalFareModel?.data?.time}',
+                                        style: TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.bold)),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
                           SizedBox(height: 10),
-                          _buildInputField(
-                            prefix: Text(
-                                provider.totalFareModel == null
-                                    ? 'AED'
-                                    : 'Your Fare : AED ${provider.totalFareModel?.data?.totalCharges}',
-                                style: TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold)),
-                            hint: provider.totalFareModel == null
-                                ? 'Your fare'
-                                : '',
-                            suffix: null,
-                          ),
+                          // _buildInputField(
+                          //   prefix: Text(
+                          //       provider.totalFareModel == null
+                          //           ? 'AED'
+                          //           : 'Your Fare : AED ${provider.average_fare}',
+                          //       style: TextStyle(
+                          //           color: Colors.white,
+                          //           fontSize: 15,
+                          //           fontWeight: FontWeight.bold)),
+                          //   hint: provider.totalFareModel == null
+                          //       ? 'Your fare'
+                          //       : '',
+                          //   suffix: Row(
+                          //     children: [
+                          //       Icon(
+                          //         Icons.add_circle,
+                          //         color: Color(0xffFFCC1B),
+                          //       ),
+                          //     ],
+                          //     mainAxisSize: MainAxisSize.min,
+                          //   ),
+                          // ),
+                          if (provider.totalFareModel != null)
+                            Center(
+                                child: Container(
+                              padding: EdgeInsets.symmetric(
+                                  vertical: 20, horizontal: 10),
+                              margin: EdgeInsets.all(20),
+                              decoration: BoxDecoration(
+                                color: Color(0xFF1E1E1E),
+                                borderRadius: BorderRadius.circular(25),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black54,
+                                    blurRadius: 10,
+                                    offset: Offset(0, 5),
+                                  ),
+                                ],
+                              ),
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  // Minus Button
+                                  _circleButton(
+                                    icon: Icons.remove,
+                                    onTap: () {
+                                      if (num.parse(
+                                              provider.average_fare.text) >
+                                          provider.totalFareModel?.data
+                                              ?.totalCharges) {
+                                        setState(() {
+                                          provider.average_fare.text =
+                                              (num.parse(provider
+                                                          .average_fare.text) -
+                                                      provider.tenPercent)
+                                                  .toString();
+                                        });
+                                      }
+                                    },
+                                  ),
+                                  // Price + Subtitle
+                                  Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Text(
+                                            "AED ",
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 28,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                          SizedBox(
+                                            height: 7.h,
+                                            width: 15.w,
+                                            child: TextFormField(
+                                              controller: provider.average_fare,
+                                              decoration: InputDecoration(
+                                                  border: InputBorder.none),
+                                              keyboardType:
+                                                  TextInputType.number,
+                                              style: TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 28,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          )
+                                        ],
+                                        mainAxisSize: MainAxisSize.min,
+                                      ),
+                                      SizedBox(height: 5),
+                                      Text(
+                                        provider.average_fare ==
+                                                provider.totalFareModel?.data
+                                                        ?.totalCharges +
+                                                    provider.tenPercent
+                                            ? "Recommended fare"
+                                            : "Your fare",
+                                        style: TextStyle(
+                                          color: Colors.grey[400],
+                                          fontSize: 16,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  // Plus Button
+                                  _circleButton(
+                                    icon: Icons.add,
+                                    onTap: () {
+                                      setState(() {
+                                        provider.average_fare.text = (num.parse(
+                                                    provider
+                                                        .average_fare.text) +
+                                                provider.tenPercent)
+                                            .toString();
+                                      });
+                                    },
+                                  ),
+                                ],
+                              ),
+                            )),
                           SizedBox(height: 3.h),
                           if (provider.totalFareModel != null)
                             SizedBox(
@@ -1257,43 +1495,56 @@ class _DropOffScreenState extends State<DropOffScreen> {
                                 onPressed: () {
                                   if (pickup_latLng != null &&
                                       dropoff_latLng != null) {
-                                    provider.find_driver_request(data: {
-                                      "amount": provider
-                                          .totalFareModel?.data?.totalCharges
-                                          .toString(),
-                                      "pick_up_lat":
-                                          pickup_latLng!.latitude.toString(),
-                                      "pick_up_long":
-                                          pickup_latLng!.longitude.toString(),
-                                      "drop_lat":
-                                          dropoff_latLng!.latitude.toString(),
-                                      "drop_long":
-                                          dropoff_latLng!.longitude.toString(),
-                                      "pickup_name":
-                                          "${controller_pickup.text}",
-                                      "drop_name":
-                                          "${controller_drop_off.text}",
-                                      "recovery_type": 2,
-                                      'time':
-                                          provider.totalFareModel?.data?.time ??
-                                              '0',
-                                      'distance': provider
-                                              .totalFareModel?.data?.distance ??
-                                          '0'
-                                    });
-                                    // int index_recovery = provider.recovery_type_model
-                                    //     .indexWhere((element) =>
-                                    //         element.typeName ==
-                                    //         provider.selected_recovery_type);
-                                    // provider.request_model = Request_Recovery_Model(
-                                    //     lat1: pickup_latLng!.latitude.toString(),
-                                    //     long1: pickup_latLng!.longitude.toString(),
-                                    //     lat2: dropoff_latLng!.latitude.toString(),
-                                    //     long2: dropoff_latLng!.longitude.toString(),
-                                    //     plateNumber: 858,
-                                    //     recoveryType: provider
-                                    //         .recovery_type_model[index_recovery].id);
-                                    // provider.calculate_fare();
+                                    if (num.parse(provider.average_fare.text) >=
+                                        provider.totalFareModel?.data
+                                            ?.totalCharges) {
+                                      provider.find_driver_request(data: {
+                                        "amount":
+                                            provider.average_fare.text.toString(),
+                                        "pick_up_lat":
+                                            pickup_latLng!.latitude.toString(),
+                                        "pick_up_long":
+                                            pickup_latLng!.longitude.toString(),
+                                        "drop_lat":
+                                            dropoff_latLng!.latitude.toString(),
+                                        "drop_long": dropoff_latLng!.longitude
+                                            .toString(),
+                                        "pickup_name":
+                                            "${controller_pickup.text}",
+                                        "drop_name":
+                                            "${controller_drop_off.text}",
+                                        "recovery_type": 2,
+                                        'time': provider
+                                                .totalFareModel?.data?.time ??
+                                            '0',
+                                        'distance': provider.totalFareModel
+                                                ?.data?.distance ??
+                                            '0'
+                                      });
+                                      _controller!.animateCamera(
+                                        CameraUpdate.scrollBy(0, 150),
+                                      );
+                                      startTimer();
+                                      // int index_recovery = provider.recovery_type_model
+                                      //     .indexWhere((element) =>
+                                      //         element.typeName ==
+                                      //         provider.selected_recovery_type);
+                                      // provider.request_model = Request_Recovery_Model(
+                                      //     lat1: pickup_latLng!.latitude.toString(),
+                                      //     long1: pickup_latLng!.longitude.toString(),
+                                      //     lat2: dropoff_latLng!.latitude.toString(),
+                                      //     long2: dropoff_latLng!.longitude.toString(),
+                                      //     plateNumber: 858,
+                                      //     recoveryType: provider
+                                      //         .recovery_type_model[index_recovery].id);
+                                      // provider.calculate_fare();
+                                    } else {
+                                      var snackBar = SnackBar(
+                                          content: Text(
+                                              'Minimum rate is ${provider.totalFareModel?.data?.totalCharges}'));
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(snackBar);
+                                    }
                                   } else {
                                     _showRouteModal(context);
                                   }
@@ -1529,6 +1780,7 @@ class _DropOffScreenState extends State<DropOffScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
+                          // DriversViewedWidget(),
                           Container(
                             padding: EdgeInsets.symmetric(horizontal: 5.w),
                             width: 100.w,
@@ -1550,7 +1802,7 @@ class _DropOffScreenState extends State<DropOffScreen> {
                                       borderRadius: BorderRadius.circular(30)),
                                 ),
                                 SizedBox(
-                                  height: 2.h,
+                                  height: 1.h,
                                 ),
                                 Text(
                                   'Finding Drivers...',
@@ -1560,7 +1812,7 @@ class _DropOffScreenState extends State<DropOffScreen> {
                                       color: Colors.white),
                                 ),
                                 SizedBox(
-                                  height: 3.h,
+                                  height: 1.h,
                                 ),
                                 Text(
                                   'Your Fare',
@@ -1573,7 +1825,7 @@ class _DropOffScreenState extends State<DropOffScreen> {
                                   height: 0.5.h,
                                 ),
                                 Text(
-                                  'AED ${provider.totalFareModel?.data?.totalCharges}',
+                                  'AED ${provider.average_fare.text}',
                                   style: TextStyle(
                                       fontWeight: FontWeight.bold,
                                       fontSize: 30,
@@ -1585,7 +1837,7 @@ class _DropOffScreenState extends State<DropOffScreen> {
                                       fontSize: 13, color: Colors.white),
                                 ),
                                 SizedBox(
-                                  height: 4.h,
+                                  height: 2.h,
                                 ),
                                 Container(
                                   padding:
@@ -1616,12 +1868,17 @@ class _DropOffScreenState extends State<DropOffScreen> {
                                       Padding(
                                         padding: EdgeInsets.symmetric(
                                             horizontal: 7.w),
-                                        child: Text(
-                                          '${provider.pickup_name}',
-                                          style: TextStyle(
-                                              fontSize: 13,
-                                              color: Colors.white,
-                                              fontWeight: FontWeight.bold),
+                                        child: SizedBox(
+                                          width: 100.w,
+                                          child: Text(
+                                            '${provider.pickup_name}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                                fontSize: 13,
+                                                color: Colors.white,
+                                                fontWeight: FontWeight.bold),
+                                          ),
                                         ),
                                       ),
                                     ],
@@ -1659,12 +1916,17 @@ class _DropOffScreenState extends State<DropOffScreen> {
                                       Padding(
                                         padding: EdgeInsets.symmetric(
                                             horizontal: 7.w),
-                                        child: Text(
-                                          '${provider.dropoff_name}',
-                                          style: TextStyle(
-                                              fontSize: 13,
-                                              color: Colors.white,
-                                              fontWeight: FontWeight.bold),
+                                        child: SizedBox(
+                                          width: 100.w,
+                                          child: Text(
+                                            '${provider.dropoff_name}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                                fontSize: 13,
+                                                color: Colors.white,
+                                                fontWeight: FontWeight.bold),
+                                          ),
                                         ),
                                       ),
                                     ],
@@ -1673,42 +1935,256 @@ class _DropOffScreenState extends State<DropOffScreen> {
                                 SizedBox(
                                   height: 2.h,
                                 ),
-                                InkWell(
-                                  onTap: () async {
-                                    // SharedPrefs sf = SharedPrefs();
-                                    // var id = await sf.getid();
-                                    provider.clear_info();
-                                    // AuthRepository.instance.cancel_ride(body: {
-                                    //   'request_id': model.id,
-                                    //   'user_id': '${id}',
-                                    //   'reason': ''
-                                    // });
-                                    navigationService
-                                        .pushAndRemoveUntil(DropOffScreen());
-                                  },
-                                  child: Container(
-                                    height: 6.h,
+                                if (provider.driver_available)
+                                  InkWell(
+                                    onTap: () async {
+                                      // SharedPrefs sf = SharedPrefs();
+                                      // var id = await sf.getid();
+                                      provider.clear_info();
+                                      // AuthRepository.instance.cancel_ride(body: {
+                                      //   'request_id': model.id,
+                                      //   'user_id': '${id}',
+                                      //   'reason': ''
+                                      // });
+                                      navigationService
+                                          .pushAndRemoveUntil(DropOffScreen());
+                                    },
+                                    child: Container(
+                                      height: 6.h,
+                                      width: 100.w,
+                                      child: Center(
+                                        child: Text(
+                                          'Cancel Request',
+                                          style: TextStyle(
+                                              fontSize: 17,
+                                              color: Colors.red,
+                                              fontWeight: FontWeight.bold),
+                                        ),
+                                      ),
+                                      decoration: BoxDecoration(
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                          border: Border.all(
+                                              width: 1, color: Colors.red)),
+                                    ),
+                                  ),
+                                if (!provider.driver_available)
+                                  Text(
+                                    'Please Increase Fare',
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 20,
+                                        color: Color(0xffFFD542)),
+                                  ),
+                                if (!provider.driver_available &&
+                                    provider.totalFareModel != null)
+                                  Center(
+                                      child: Container(
+                                    padding: EdgeInsets.symmetric(
+                                        vertical: 20, horizontal: 10),
+                                    margin: EdgeInsets.all(20),
+                                    decoration: BoxDecoration(
+                                      color: Color(0xFF1E1E1E),
+                                      borderRadius: BorderRadius.circular(25),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black54,
+                                          blurRadius: 10,
+                                          offset: Offset(0, 5),
+                                        ),
+                                      ],
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        // Minus Button
+                                        _circleButton(
+                                          icon: Icons.remove,
+                                          onTap: () {
+                                            if (num.parse(provider
+                                                    .average_fare.text) >
+                                                provider.totalFareModel?.data
+                                                    ?.totalCharges) {
+                                              setState(() {
+                                                provider.average_fare.text =
+                                                    (num.parse(provider
+                                                                .average_fare
+                                                                .text) -
+                                                            provider.tenPercent)
+                                                        .toString();
+                                              });
+                                            }
+                                          },
+                                        ),
+                                        // Price + Subtitle
+                                        Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Row(
+                                              children: [
+                                                Text(
+                                                  "AED ",
+                                                  style: TextStyle(
+                                                    color: Colors.white,
+                                                    fontSize: 28,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                                SizedBox(
+                                                  height: 7.h,
+                                                  width: 15.w,
+                                                  child: TextFormField(
+                                                    controller:
+                                                        provider.average_fare,
+                                                    decoration: InputDecoration(
+                                                        border:
+                                                            InputBorder.none),
+                                                    keyboardType:
+                                                        TextInputType.number,
+                                                    style: TextStyle(
+                                                      color: Colors.white,
+                                                      fontSize: 28,
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                    ),
+                                                  ),
+                                                )
+                                              ],
+                                              mainAxisSize: MainAxisSize.min,
+                                            ),
+                                            SizedBox(height: 5),
+                                            Text(
+                                              provider.average_fare ==
+                                                      provider
+                                                              .totalFareModel
+                                                              ?.data
+                                                              ?.totalCharges +
+                                                          provider.tenPercent
+                                                  ? "Recommended fare"
+                                                  : "Your fare",
+                                              style: TextStyle(
+                                                color: Colors.grey[400],
+                                                fontSize: 16,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        // Plus Button
+                                        _circleButton(
+                                          icon: Icons.add,
+                                          onTap: () {
+                                            setState(() {
+                                              provider.average_fare.text =
+                                                  (num.parse(provider
+                                                              .average_fare
+                                                              .text) +
+                                                          provider.tenPercent)
+                                                      .toString();
+                                            });
+                                          },
+                                        ),
+                                      ],
+                                    ),
+                                  )),
+                                if (!provider.driver_available)
+                                  SizedBox(height: 3.h),
+                                if (!provider.driver_available &&
+                                    provider.totalFareModel != null)
+                                  SizedBox(
                                     width: 100.w,
-                                    child: Center(
-                                      child: Text(
-                                        'Cancel Request',
-                                        style: TextStyle(
-                                            fontSize: 17,
-                                            color: Colors.red,
-                                            fontWeight: FontWeight.bold),
+                                    child: ElevatedButton(
+                                      onPressed: () {
+                                        if (pickup_latLng != null &&
+                                            dropoff_latLng != null) {
+                                          if (num.parse(
+                                                  provider.average_fare.text) >=
+                                              provider.totalFareModel?.data
+                                                  ?.totalCharges) {
+                                            provider.find_driver_request(data: {
+                                              "amount": provider.average_fare.text
+                                                  .toString(),
+                                              "pick_up_lat": pickup_latLng!
+                                                  .latitude
+                                                  .toString(),
+                                              "pick_up_long": pickup_latLng!
+                                                  .longitude
+                                                  .toString(),
+                                              "drop_lat": dropoff_latLng!
+                                                  .latitude
+                                                  .toString(),
+                                              "drop_long": dropoff_latLng!
+                                                  .longitude
+                                                  .toString(),
+                                              "pickup_name":
+                                                  "${controller_pickup.text}",
+                                              "drop_name":
+                                                  "${controller_drop_off.text}",
+                                              "recovery_type": 2,
+                                              'time': provider.totalFareModel
+                                                      ?.data?.time ??
+                                                  '0',
+                                              'distance': provider
+                                                      .totalFareModel
+                                                      ?.data
+                                                      ?.distance ??
+                                                  '0'
+                                            });
+                                            setState(() {
+                                              provider.driver_available = true;
+                                            });
+                                            startTimer();
+                                            // int index_recovery = provider.recovery_type_model
+                                            //     .indexWhere((element) =>
+                                            //         element.typeName ==
+                                            //         provider.selected_recovery_type);
+                                            // provider.request_model = Request_Recovery_Model(
+                                            //     lat1: pickup_latLng!.latitude.toString(),
+                                            //     long1: pickup_latLng!.longitude.toString(),
+                                            //     lat2: dropoff_latLng!.latitude.toString(),
+                                            //     long2: dropoff_latLng!.longitude.toString(),
+                                            //     plateNumber: 858,
+                                            //     recoveryType: provider
+                                            //         .recovery_type_model[index_recovery].id);
+                                            // provider.calculate_fare();
+                                          } else {
+                                            var snackBar = SnackBar(
+                                                content: Text(
+                                                    'Minimum rate is ${provider.totalFareModel?.data?.totalCharges}'));
+                                            ScaffoldMessenger.of(context)
+                                                .showSnackBar(snackBar);
+                                          }
+                                        } else {
+                                          _showRouteModal(context);
+                                        }
+                                      },
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: neonGreen,
+                                        padding:
+                                            EdgeInsets.symmetric(vertical: 16),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Text(
+                                            'Find a driver',
+                                            style: TextStyle(
+                                              color: Colors.black,
+                                              fontSize: 18,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                    decoration: BoxDecoration(
-                                        borderRadius: BorderRadius.circular(10),
-                                        border: Border.all(
-                                            width: 1, color: Colors.red)),
                                   ),
-                                ),
                                 SizedBox(
-                                  height: 2.h,
-                                ),
-                                SizedBox(
-                                  height: 4.h,
+                                  height: 6.h,
                                 )
                               ],
                             ),

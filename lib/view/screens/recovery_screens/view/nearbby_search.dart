@@ -20,7 +20,7 @@ class GoogleNearbySearch extends StatefulWidget {
 
 class _GoogleNearbySearchState extends State<GoogleNearbySearch> {
   PlacesSearchResponse? place_detail;
-  var kGoogleApiKey = 'AIzaSyAoknLjF2XNcjPDW25O5QOQFLgdVKc6GgU';
+  var kGoogleApiKey = 'AIzaSyAkNthArLfQV6uq7P8e6hj2_wYgXeWrStE';
   get_place_by_id() async {
     GoogleMapsPlaces places = GoogleMapsPlaces(
         apiKey: kGoogleApiKey,

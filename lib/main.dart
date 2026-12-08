@@ -78,7 +78,7 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String apiKey = "AIzaSyAoknLjF2XNcjPDW25O5QOQFLgdVKc6GgU";
+    final String apiKey = "AIzaSyAkNthArLfQV6uq7P8e6hj2_wYgXeWrStE";
     return ValueListenableBuilder<LanguageModel>(
       builder: (BuildContext context, LanguageModel value, Widget? child) {
         return Sizer(

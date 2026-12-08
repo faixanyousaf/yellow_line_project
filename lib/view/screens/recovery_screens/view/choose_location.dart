@@ -122,8 +122,8 @@ class _ChooseLocationState extends State<ChooseLocation> {
               width: 100.w,
               child: GoogleMap(
                 initialCameraPosition: CameraPosition(
-                  target: LatLng(19.0760, 72.8777),
-                  zoom: 22,
+                  target: LatLng(25.104910, 55.150664),
+                  zoom: 18,
                 ),
                 style: widget.map_style,
                 onMapCreated: (controller) {

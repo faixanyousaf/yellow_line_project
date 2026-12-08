@@ -5,7 +5,7 @@ import 'package:places_api/src/models/models.dart';
 
 class PlacesApi {
   // TODO(deep): This is staging key
-  final key = 'AIzaSyAoknLjF2XNcjPDW25O5QOQFLgdVKc6GgU';
+  final key = 'AIzaSyAkNthArLfQV6uq7P8e6hj2_wYgXeWrStE';
   final baseUrl = 'maps.googleapis.com';
 
   Future<List<PlaceSearch>> getAutocomplete(String search) async {

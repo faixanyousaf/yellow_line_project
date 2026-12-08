@@ -53,6 +53,8 @@ class _SplashScreenState extends State<SplashScreen> {
             'the splash socket_url data is = ${'${firebaseModel!.socket_url}'}');
         // base_URL = '${firebaseModel!.baseUrl}';
         // socket_url = '${firebaseModel!.socket_url}';
+        // print('base_URL is=${base_URL}');
+        // print('socket_url is=${firebaseModel!.socket_url}');
         versionCheckApi(context);
       });
     });
